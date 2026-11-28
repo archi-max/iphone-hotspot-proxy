@@ -1,0 +1,19 @@
+#!/bin/sh
+# Turns the phone proxy on. Safe to run again: it just says "already on".
+# Copyright (c) 2026 archi-max. MIT License.
+
+# Keep iSH awake in the background (it reads location updates and throws them away).
+pgrep -f "cat /dev/location" >/dev/null || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
+
+if pgrep -f /usr/local/bin/microsocks-udp >/dev/null; then
+  echo "Phone proxy already on"
+  exit 0
+fi
+(nohup /usr/local/bin/microsocks-udp -q -p 1081 </dev/null >/dev/null 2>&1 &)
+sleep 1
+if pgrep -f /usr/local/bin/microsocks-udp >/dev/null; then
+  echo "Phone proxy on"
+else
+  echo "Phone proxy failed to start"
+  exit 1
+fi

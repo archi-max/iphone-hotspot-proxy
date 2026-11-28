@@ -1,0 +1,37 @@
+#!/bin/bash
+# Runs in the background on the Mac. Turns mihomo on while the Mac is
+# connected to an iPhone hotspot, and off when it isn't.
+# Copyright (c) 2026 archi-max. MIT License.
+CONF_DIR="__CONF_DIR__"
+MIHOMO="__MIHOMO__"
+PID=""
+
+on_iphone_hotspot() {
+  # iPhone hotspots always give the Mac an address from 172.20.10.1 to 172.20.10.15
+  case "$(ipconfig getifaddr en0 2>/dev/null)" in
+    172.20.10.[0-9]|172.20.10.1[0-5]) return 0 ;;
+  esac
+  return 1
+}
+
+stop_mihomo() {
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    echo "$(date '+%F %T') left hotspot, turning off"
+    kill "$PID"; wait "$PID" 2>/dev/null
+  fi
+  PID=""
+}
+
+trap 'stop_mihomo; exit 0' TERM INT
+while true; do
+  if on_iphone_hotspot; then
+    if [ -z "$PID" ] || ! kill -0 "$PID" 2>/dev/null; then
+      echo "$(date '+%F %T') on hotspot, turning on"
+      "$MIHOMO" -d "$CONF_DIR" >> /var/log/phoneproxy-mihomo.log 2>&1 &
+      PID=$!
+    fi
+  else
+    stop_mihomo
+  fi
+  sleep 5 & wait $!
+done

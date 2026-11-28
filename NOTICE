@@ -1,0 +1,13 @@
+Third-party code in this repository
+===================================
+
+iphone/microsocks-udp/
+  microsocks by rofl0r - https://github.com/rofl0r/microsocks
+  Based on commit 307950cb1296b521fe86384fd695062ade5304b5.
+  License: MIT, see iphone/microsocks-udp/COPYING (Copyright (c) 2017 rofl0r).
+  Changes: UDP support added to sockssrv.c (see udp-support.patch).
+  The changes are under the same MIT license.
+
+Not included, installed separately:
+  mihomo - https://github.com/MetaCubeX/mihomo - installed with Homebrew on the Mac.
+  iSH - https://ish.app - installed from the App Store on the iPhone.

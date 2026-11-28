@@ -1,0 +1,4 @@
+#!/bin/sh
+# Turns the phone proxy off.
+# Copyright (c) 2026 archi-max. MIT License.
+pkill -f /usr/local/bin/microsocks-udp && echo "Phone proxy off" || echo "Phone proxy was not on"

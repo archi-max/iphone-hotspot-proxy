@@ -1,0 +1,171 @@
+--- sockssrv.c.orig	2026-11-28 17:05:17
++++ sockssrv.c	2026-11-28 17:05:22
+@@ -101,6 +101,7 @@
+ 	pthread_t pt;
+ 	struct client client;
+ 	enum socksstate state;
++	int udpfd;
+ 	volatile int  done;
+ };
+ 
+@@ -313,6 +314,9 @@
+ 	if(!strcmp(user, auth_user) && !strcmp(pass, auth_pass)) return EC_SUCCESS;
+ 	return EC_NOT_ALLOWED;
+ }
++
++static int udp_setup(struct thread *t);
++static void udploop(struct thread *t);
+ 
+ static int handshake(struct thread *t) {
+ 	unsigned char buf[1024];
+@@ -342,6 +346,14 @@
+ 				}
+ 				break;
+ 			case SS_3_AUTHED:
++				if(n >= 4 && buf[0] == 5 && buf[1] == 3) {
++					t->udpfd = udp_setup(t);
++					if(t->udpfd < 0) {
++						send_error(t->client.fd, EC_GENERAL_FAILURE);
++						return -1;
++					}
++					return -2;
++				}
+ 				ret = connect_socks_target(buf, n, &t->client);
+ 				if(ret < 0) {
+ 					send_error(t->client.fd, ret*-1);
+@@ -352,12 +364,134 @@
+ 		}
+ 	}
+ 	return -1;
++}
++
++/* ---- UDP ASSOCIATE support (added) ---- */
++static int udp_setup(struct thread *t) {
++	union sockaddr_union local, b;
++	socklen_t l = sizeof local;
++	if(getsockname(t->client.fd, (void*)&local, &l)) return -1;
++	int af = SOCKADDR_UNION_AF(&local);
++	int fd = socket(af, SOCK_DGRAM, 0);
++	if(fd < 0) return -1;
++	b = local;
++	if(af == AF_INET) b.v4.sin_port = 0; else b.v6.sin6_port = 0;
++	if(bind(fd, (void*)&b, SOCKADDR_UNION_LENGTH(&b))) { close(fd); return -1; }
++	l = sizeof b;
++	if(getsockname(fd, (void*)&b, &l)) { close(fd); return -1; }
++	unsigned char rep[22] = {5, 0, 0};
++	size_t rl;
++	if(af == AF_INET) { rep[3] = 1; memcpy(rep+4, &b.v4.sin_addr, 4); memcpy(rep+8, &b.v4.sin_port, 2); rl = 10; }
++	else { rep[3] = 4; memcpy(rep+4, &b.v6.sin6_addr, 16); memcpy(rep+20, &b.v6.sin6_port, 2); rl = 22; }
++	if(write(t->client.fd, rep, rl) != (ssize_t) rl) { close(fd); return -1; }
++	dolog("client[%d]: udp associate on port %d\n", t->client.fd, ntohs(SOCKADDR_UNION_PORT(&b)));
++	return fd;
++}
++
++static int same_ip(union sockaddr_union *a, union sockaddr_union *b) {
++	return is_authed(a, b);
++}
++
++static void udploop(struct thread *t) {
++	int cfd = t->udpfd;
++	int r4 = socket(AF_INET, SOCK_DGRAM, 0);
++	int r6 = socket(AF_INET6, SOCK_DGRAM, 0);
++	union sockaddr_union caddr, cache_addr;
++	int have_c = 0;
++	char cache_name[256] = "";
++	unsigned short cache_port = 0;
++	unsigned char *buf = malloc(65536 + 64);
++	if(!buf) goto out;
++	while(1) {
++		struct pollfd fds[4];
++		int nf = 0, i4 = -1, i6 = -1;
++		fds[nf++] = (struct pollfd){.fd = t->client.fd, .events = POLLIN};
++		fds[nf++] = (struct pollfd){.fd = cfd, .events = POLLIN};
++		if(r4 >= 0) { i4 = nf; fds[nf++] = (struct pollfd){.fd = r4, .events = POLLIN}; }
++		if(r6 >= 0) { i6 = nf; fds[nf++] = (struct pollfd){.fd = r6, .events = POLLIN}; }
++		int pr = poll(fds, nf, 300*1000);
++		if(pr == 0) break;
++		if(pr < 0) { if(errno == EINTR || errno == EAGAIN) continue; break; }
++		if(fds[0].revents) {
++			char tmp[512];
++			ssize_t k = read(t->client.fd, tmp, sizeof tmp);
++			if(k <= 0) break;
++		}
++		if(fds[1].revents & POLLIN) {
++			union sockaddr_union from, dst;
++			socklen_t fl = sizeof from;
++			ssize_t n = recvfrom(cfd, buf, 65536, 0, (void*)&from, &fl);
++			if(n < 10 || !same_ip(&from, &t->client.addr) || buf[0] || buf[1] || buf[2]) goto remote;
++			caddr = from; have_c = 1;
++			size_t hl;
++			memset(&dst, 0, sizeof dst);
++			if(buf[3] == 1) {
++				hl = 10;
++				dst.v4.sin_family = AF_INET;
++				memcpy(&dst.v4.sin_addr, buf+4, 4);
++				memcpy(&dst.v4.sin_port, buf+8, 2);
++			} else if(buf[3] == 4) {
++				hl = 22;
++				if(n < 22) goto remote;
++				dst.v6.sin6_family = AF_INET6;
++				memcpy(&dst.v6.sin6_addr, buf+4, 16);
++				memcpy(&dst.v6.sin6_port, buf+20, 2);
++			} else if(buf[3] == 3) {
++				size_t l = buf[4];
++				hl = 7 + l;
++				if((size_t)n < hl) goto remote;
++				char name[256];
++				memcpy(name, buf+5, l); name[l] = 0;
++				unsigned short port = (buf[5+l] << 8) | buf[6+l];
++				if(port != cache_port || strcmp(name, cache_name)) {
++					struct addrinfo *ai = 0, *p;
++					if(resolve(name, port, &ai)) goto remote;
++					p = ai;
++					if(r6 < 0) { for(p = ai; p && p->ai_family != AF_INET; p = p->ai_next) {} if(!p) p = ai; }
++					memcpy(&cache_addr, p->ai_addr, p->ai_addrlen);
++					freeaddrinfo(ai);
++					strcpy(cache_name, name); cache_port = port;
++				}
++				dst = cache_addr;
++			} else goto remote;
++			int s = SOCKADDR_UNION_AF(&dst) == AF_INET ? r4 : r6;
++			if(s >= 0) sendto(s, buf+hl, n-hl, 0, (void*)&dst, SOCKADDR_UNION_LENGTH(&dst));
++		}
++		remote:;
++		int idx[2] = {i4, i6};
++		for(int k = 0; k < 2; k++) {
++			if(idx[k] < 0 || !(fds[idx[k]].revents & POLLIN)) continue;
++			union sockaddr_union from;
++			socklen_t fl = sizeof from;
++			ssize_t n = recvfrom(fds[idx[k]].fd, buf+22, 65536, 0, (void*)&from, &fl);
++			if(n < 0 || !have_c) continue;
++			unsigned char *h;
++			size_t hl;
++			if(SOCKADDR_UNION_AF(&from) == AF_INET) {
++				hl = 10; h = buf + 12;
++				h[3] = 1; memcpy(h+4, &from.v4.sin_addr, 4); memcpy(h+8, &from.v4.sin_port, 2);
++			} else {
++				hl = 22; h = buf;
++				h[3] = 4; memcpy(h+4, &from.v6.sin6_addr, 16); memcpy(h+20, &from.v6.sin6_port, 2);
++			}
++			h[0] = h[1] = h[2] = 0;
++			sendto(cfd, h, hl + n, 0, (void*)&caddr, SOCKADDR_UNION_LENGTH(&caddr));
++		}
++	}
++out:
++	free(buf);
++	if(r4 >= 0) close(r4);
++	if(r6 >= 0) close(r6);
++	close(cfd);
+ }
++/* ---- end UDP ASSOCIATE support ---- */
+ 
+ static void* clientthread(void *data) {
+ 	struct thread *t = data;
+ 	int remotefd = handshake(t);
+-	if(remotefd != -1) {
++	if(remotefd == -2) {
++		udploop(t);
++	} else if(remotefd != -1) {
+ 		copyloop(t->client.fd, remotefd);
+ 		close(remotefd);
+ 	}

@@ -1,0 +1,47 @@
+# Mac settings for phoneproxy (used by mihomo).
+# Sends all traffic to the proxy on your iPhone. If the phone proxy stops,
+# traffic goes out over the hotspot normally until it comes back.
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: true
+
+tun:
+  enable: true
+  stack: gvisor
+  mtu: 1500
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack:
+    - any:53
+    - tcp://any:53
+  route-exclude-address:
+    - 172.20.10.1/32
+
+dns:
+  enable: true
+  ipv6: true
+  enhanced-mode: fake-ip
+  nameserver:
+    - 'https://1.1.1.1/dns-query#iPhone'
+
+proxies:
+  - name: iPhone
+    type: socks5
+    server: 172.20.10.1   # your iPhone, as seen from a Mac on its hotspot
+    port: 1081
+    udp: true
+
+proxy-groups:
+  - name: Auto
+    type: fallback
+    proxies: [iPhone, DIRECT]
+    url: http://www.gstatic.com/generate_204
+    interval: 30
+    timeout: 3000
+
+rules:
+  - MATCH,Auto

@@ -1,0 +1,4 @@
+# phoneproxy: each time iSH opens, keep it awake in the background
+# and start SSH (port 2222, key login only) for the Shortcuts button.
+pgrep -f "cat /dev/location" >/dev/null || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
+pgrep -f "sshd -p 2222" >/dev/null || /usr/sbin/sshd -p 2222 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no
