@@ -15,6 +15,11 @@ if [ -f "$CONF_DIR/config.yaml" ]; then
 else
   cp config.yaml "$CONF_DIR/config.yaml"
 fi
+# Local status feature for the menu bar app and the phoneproxy command (this Mac only).
+if ! grep -q '^external-controller:' "$CONF_DIR/config.yaml"; then
+  printf '\nexternal-controller: 127.0.0.1:9097\nsecret: "%s"\n' "$(openssl rand -hex 16)" >> "$CONF_DIR/config.yaml"
+fi
+chmod 600 "$CONF_DIR/config.yaml"
 "$MIHOMO" -t -d "$CONF_DIR" >/dev/null
 
 echo "Installing the background helper (asks for your Mac password)..."
@@ -26,4 +31,11 @@ sudo install -o root -g wheel -m 644 local.phoneproxy.plist /Library/LaunchDaemo
 rm -f "$TMP"
 sudo launchctl bootout system/local.phoneproxy 2>/dev/null || true
 sudo launchctl bootstrap system /Library/LaunchDaemons/local.phoneproxy.plist
+sudo install -m 755 phoneproxy /usr/local/bin/phoneproxy
+sudo launchctl kickstart -k system/local.phoneproxy 2>/dev/null || true
+
+echo "Building the menu bar app..."
+bash app/build.sh
+
 echo "Done. Your Mac now uses the phone proxy whenever it's on your iPhone hotspot."
+echo "Check it any time: the Hotspot Proxy icon in the menu bar, or run: phoneproxy"

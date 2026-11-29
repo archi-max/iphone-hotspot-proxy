@@ -1,19 +1,64 @@
 #!/bin/sh
-# Turns the phone proxy on. Safe to run again: it just says "already on".
+# phoneproxy - the iPhone side of iphone-hotspot-proxy (runs in iSH).
+#   phoneproxy           turn on (safe to run again)
+#   phoneproxy status    is everything OK?
+#   phoneproxy off       turn off
+#   phoneproxy help      this help
 # Copyright (c) 2026 archi-max. MIT License.
 
-# Keep iSH awake in the background (it reads location updates and throws them away).
-pgrep -f "cat /dev/location" >/dev/null || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
+BIN=/usr/local/bin/microsocks-udp
+PORT=1081
 
-if pgrep -f /usr/local/bin/microsocks-udp >/dev/null; then
-  echo "Phone proxy already on"
-  exit 0
-fi
-(nohup /usr/local/bin/microsocks-udp -q -p 1081 </dev/null >/dev/null 2>&1 &)
-sleep 1
-if pgrep -f /usr/local/bin/microsocks-udp >/dev/null; then
-  echo "Phone proxy on"
-else
-  echo "Phone proxy failed to start"
-  exit 1
-fi
+running()   { pgrep -f "$BIN" >/dev/null; }
+awake()     { pgrep -f "cat /dev/location" >/dev/null; }
+sshd_up()   { pgrep -f "sshd -p 2222" >/dev/null; }
+ok()        { echo "  [ok]  $1"; }
+bad()       { echo "  [!!]  $1"; }
+
+turn_on() {
+  awake || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
+  if running; then echo "Phone proxy already on"; return 0; fi
+  (nohup "$BIN" -q -p $PORT </dev/null >/dev/null 2>&1 &)
+  sleep 1
+  if running; then echo "Phone proxy on"; else echo "Phone proxy failed to start"; return 1; fi
+}
+
+status() {
+  echo "Phone proxy status"
+  if running; then
+    # iSH lists each proxy thread as its own line; one thread is the listener.
+    n=$(( $(ps | grep -v grep | grep -c "$BIN") - 1 ))
+    ok "Proxy is on (port $PORT), about $n connection(s) open"
+  else
+    bad "Proxy is off. Fix: phoneproxy"
+  fi
+  if awake; then ok "Keep-awake is on (iSH keeps running when you leave the app)"
+  else bad "Keep-awake is off. Fix: phoneproxy   (and Settings > iSH > Location > Always)"; fi
+  if sshd_up; then ok "SSH is on (the Shortcuts button and Mac app can reach the phone)"
+  else bad "SSH is off. Fix: close and reopen iSH"; fi
+  if wget -q -T 5 -O /dev/null http://www.gstatic.com/generate_204 2>/dev/null; then ok "Phone has internet"
+  else bad "Phone has no internet (check signal / mobile data)"; fi
+  up=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+  [ -n "$up" ] && echo "  iSH has been open for $((up / 60)) min"
+}
+
+case "$(basename "$0")" in
+  phoneproxy-start) turn_on; exit $? ;;
+  phoneproxy-stop)  set -- off ;;
+esac
+
+case "${1:-on}" in
+  on|start) turn_on ;;
+  status)   status ;;
+  off|stop) pkill -f "$BIN" && echo "Phone proxy off" || echo "Phone proxy was not on" ;;
+  *)
+    cat <<HELP
+phoneproxy           turn the phone proxy on
+phoneproxy status    check that everything is OK
+phoneproxy off       turn it off
+phoneproxy help      show this help
+
+On the Mac: open the "Hotspot Proxy" app (Spotlight: Hotspot), or run: phoneproxy
+HELP
+    ;;
+esac

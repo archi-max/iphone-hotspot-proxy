@@ -41,7 +41,8 @@ proxy-groups:
     proxies: [iPhone, DIRECT]
     url: http://www.gstatic.com/generate_204
     interval: 30
-    timeout: 3000
+    timeout: 8000          # give a busy phone 8 s before switching to plain hotspot
+    max-failed-times: 5    # failed connections needed before re-checking the phone
 
 rules:
   - MATCH,Auto

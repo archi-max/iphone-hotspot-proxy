@@ -9,8 +9,9 @@ apk add build-base openssh
 
 echo "Building the proxy..."
 gcc -O2 -Wno-unknown-pragmas -o /usr/local/bin/microsocks-udp microsocks-udp/*.c -lpthread
-install -m 755 phoneproxy phoneproxy-stop /usr/local/bin/
+install -m 755 phoneproxy /usr/local/bin/
 ln -sf /usr/local/bin/phoneproxy /usr/local/bin/phoneproxy-start   # name used by the Shortcuts button
+ln -sf /usr/local/bin/phoneproxy /usr/local/bin/phoneproxy-stop
 
 echo "Setting up SSH for the Shortcuts button..."
 ssh-keygen -A >/dev/null
@@ -19,7 +20,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh
 touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
 
 grep -q "phoneproxy: each time" /root/.profile 2>/dev/null || cat profile-snippet >> /root/.profile
-grep -q "phoneproxy" /etc/motd 2>/dev/null || printf '\nPhone proxy: type  phoneproxy  to turn it on,  phoneproxy-stop  to turn it off.\n\n' >> /etc/motd
+grep -q "phoneproxy" /etc/motd 2>/dev/null || printf '\nPhone proxy: type  phoneproxy  to turn it on,  phoneproxy status  to check it,  phoneproxy help  for more.\n\n' >> /etc/motd
 
 sh /root/.profile
 /usr/local/bin/phoneproxy

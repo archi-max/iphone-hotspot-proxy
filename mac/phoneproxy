@@ -1,0 +1,47 @@
+#!/bin/bash
+# phoneproxy - status and help for iphone-hotspot-proxy on the Mac.
+# Copyright (c) 2026 archi-max. MIT License.
+CONF="$HOME/.config/phoneproxy/config.yaml"
+api() {
+  local addr secret
+  addr=$(awk '/^external-controller:/{print $2}' "$CONF")
+  secret=$(awk -F'"' '/^secret:/{print $2}' "$CONF")
+  curl -s -m 2 -H "Authorization: Bearer $secret" "http://$addr$1"
+}
+on_hotspot() { case "$(ipconfig getifaddr en0 2>/dev/null)" in 172.20.10.[0-9]|172.20.10.1[0-5]) return 0;; esac; return 1; }
+
+case "${1:-status}" in
+  status)
+    if ! on_hotspot; then echo "Off: this Mac isn't on your iPhone hotspot."; exit 0; fi
+    now=$(api /proxies/Auto | sed -n 's/.*"now":"\([^"]*\)".*/\1/p')
+    case "$now" in
+      iPhone) echo "On: going through your iPhone. All good." ;;
+      DIRECT) echo "Fallback: phone proxy is off, using plain hotspot."
+              echo "Fix: phoneproxy phone   (or open iSH and type: phoneproxy)" ;;
+      *)      if pgrep -x mihomo >/dev/null; then
+                echo "Running, but its status can't be read (your internet is probably fine)."
+              else
+                echo "Not working: the Mac side is off."
+              fi
+              echo "Fix: sudo launchctl kickstart -k system/local.phoneproxy" ;;
+    esac ;;
+  phone)
+    ssh -o BatchMode=yes -o ConnectTimeout=6 -p 2222 root@172.20.10.1 /usr/local/bin/phoneproxy-start \
+      || echo "Couldn't reach the phone. Open iSH and type: phoneproxy" ;;
+  speed)
+    curl -s -m 60 -o /dev/null -w "%{speed_download}" 'https://speed.cloudflare.com/__down?bytes=10000000' \
+      | awk '{printf "Download speed: %.0f Mbit/s\n", $1*8/1000000}' ;;
+  off)  sudo launchctl bootout system/local.phoneproxy && echo "Turned off. Normal internet. Turn back on with: phoneproxy on" ;;
+  on)   sudo launchctl bootstrap system /Library/LaunchDaemons/local.phoneproxy.plist && echo "Turned on." ;;
+  log)  tail -n 20 /var/log/phoneproxy-auto.log /var/log/phoneproxy-mihomo.log ;;
+  *)
+    cat <<HELP
+phoneproxy          show status
+phoneproxy phone    turn on the proxy on your iPhone (needs SSH set up)
+phoneproxy speed    quick speed test
+phoneproxy off      stop using the phone (normal internet). 'phoneproxy on' to undo
+phoneproxy log      recent log lines
+App: "Hotspot Proxy" (search "Hotspot" in Spotlight)
+HELP
+    ;;
+esac

@@ -33,7 +33,11 @@ That's it. From now on, your Mac turns this on by itself whenever it joins your 
 2. On the iPhone, open iSH and type `phoneproxy`, or tap the button below.
 3. Lock the phone and get to work.
 
-To turn it off on the phone, type `phoneproxy-stop`.
+## Is it working?
+
+- **Mac:** open the **Hotspot Proxy** app (search "Hotspot" in Spotlight). Green means all good; orange tells you what to do. It also shows live speed. In Terminal: `phoneproxy`.
+- **iPhone:** in iSH, type `phoneproxy status`.
+- Both have `phoneproxy help`.
 
 ## One-tap button (optional)
 
