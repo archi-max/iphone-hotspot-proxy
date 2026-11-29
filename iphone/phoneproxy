@@ -11,13 +11,14 @@ PORT=1081
 
 running()   { pgrep -f "$BIN" >/dev/null; }
 awake()     { pgrep -f "cat /dev/location" >/dev/null; }
+button()    { [ -f /etc/phoneproxy-button ]; }
 sshd_up()   { pgrep -f "sshd -p 2222" >/dev/null; }
 ok()        { echo "  [ok]  $1"; }
 bad()       { echo "  [!!]  $1"; }
 
 turn_on() {
   awake || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
-  sshd_up || /usr/sbin/sshd -p 2222 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no
+  button && ! sshd_up && /usr/sbin/sshd -p 2222 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no
   if running; then echo "Phone proxy already on"; return 0; fi
   (nohup "$BIN" -q -p $PORT </dev/null >/dev/null 2>&1 &)
   sleep 1
@@ -35,8 +36,10 @@ status() {
   fi
   if awake; then ok "Keep-awake is on (iSH keeps running when you leave the app)"
   else bad "Keep-awake is off. Fix: phoneproxy   (and Settings > iSH > Location > Always)"; fi
-  if sshd_up; then ok "SSH is on (the Shortcuts button and Mac app can reach the phone)"
-  else bad "SSH is off. Fix: phoneproxy"; fi
+  if button; then
+    if sshd_up; then ok "SSH is on (for the one-tap button)"
+    else bad "SSH is off, so the button won't work. Fix: phoneproxy"; fi
+  fi
   if wget -q -T 5 -O /dev/null http://www.gstatic.com/generate_204 2>/dev/null; then ok "Phone has internet"
   else bad "Phone has no internet (check signal / mobile data)"; fi
   up=$(cut -d. -f1 /proc/uptime 2>/dev/null)
