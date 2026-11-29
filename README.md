@@ -41,6 +41,8 @@ That's it. From now on, your Mac turns this on by itself whenever it joins your 
 
 ## One-tap button (optional)
 
+The iPhone installer already set up what the button needs.
+
 1. Add [this shortcut](https://www.icloud.com/shortcuts/87494dcf29224221ab55c2241aab5642).
 2. Open it, tap the **Run Script Over SSH** step, and check that **User** is actually filled in as `root`. The grey text there is only a hint.
 3. Tap **SSH Key → Share Public Key → Copy**. Then in iSH, type `echo '` and paste the key, followed by `' >> ~/.ssh/authorized_keys`.
