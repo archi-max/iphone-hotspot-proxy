@@ -17,7 +17,11 @@ grep -q "phoneproxy: each time" /root/.profile 2>/dev/null || cat profile-snippe
 grep -q "phoneproxy" /etc/motd 2>/dev/null || printf '\nPhone proxy: type  phoneproxy  to turn it on,  phoneproxy status  to check it,  phoneproxy help  for more.\n\n' >> /etc/motd
 
 echo
-printf "Set up the one-tap Shortcuts button? It turns on SSH (key login only). [y/N] "
+echo "Optional one-tap button: a Shortcuts button that turns the proxy on for you."
+echo "It needs a small SSH server that starts each time iSH opens. Only the phone"
+echo "itself can reach it (not your Mac, the hotspot or the internet), and it"
+echo "only accepts the shortcut's key, never a password."
+printf "Set up the button? [y/N] "
 read -r answer
 case "$answer" in
   y|Y|yes)

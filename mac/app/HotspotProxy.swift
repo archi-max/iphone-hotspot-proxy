@@ -7,8 +7,6 @@ import AppKit
 import Foundation
 
 let configPath = NSString(string: "~/.config/phoneproxy/config.yaml").expandingTildeInPath
-let phoneIP = "172.20.10.1"
-let phoneSSHPort = "2222"
 
 enum State { case off, macSideDown, noStatus, viaPhone, plainHotspot }
 
@@ -35,7 +33,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let top = NSStackView(views: [icon, headline]); top.spacing = 10
         let buttons = NSStackView(views: [
-            button("Turn on phone proxy", #selector(startPhone)),
             button("Test speed", #selector(speedTest)),
             button("Help", #selector(showHelp)),
         ])
@@ -150,7 +147,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case .plainHotspot:
             symbol = "exclamationmark.triangle.fill"; color = .systemOrange
             headline.stringValue = "Fallback: using the plain hotspot"
-            detail.stringValue = "The phone proxy is off. Click \"Turn on phone proxy\"."
+            detail.stringValue = "The phone proxy is off. On the phone, tap your button or open iSH and type: phoneproxy"
         }
         let live = s == .viaPhone || s == .plainHotspot
         speed.stringValue = live ? "Download \(fmt(down))/s    Upload \(fmt(up))/s" : ""
@@ -179,14 +176,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    @objc func startPhone() {
-        result.stringValue = "Turning on the phone proxy…"
-        run("/usr/bin/ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-p", phoneSSHPort,
-                             "root@\(phoneIP)", "/usr/local/bin/phoneproxy-start"]) { ok, out in
-            self.result.stringValue = ok ? out : "Couldn't reach the phone. Open iSH and type: phoneproxy"
-        }
-    }
-
     @objc func speedTest() {
         result.stringValue = "Testing speed (10 MB)…"
         run("/usr/bin/curl", ["-sS", "-m", "60", "-o", "/dev/null", "-w", "%{speed_download}",
@@ -204,7 +193,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Green phone: your Mac's internet goes through your iPhone. All good.
 
         Orange "Fallback": the phone proxy is off, so your Mac uses the plain \
-        hotspot. Click "Turn on phone proxy", or open iSH and type: phoneproxy
+        hotspot. On the phone, tap your button, or open iSH and type: phoneproxy
 
         Orange "Mac side is off": in Terminal run
         sudo launchctl kickstart -k system/local.phoneproxy

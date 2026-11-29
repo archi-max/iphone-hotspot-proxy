@@ -41,7 +41,7 @@ That's it. From now on, your Mac turns this on by itself whenever it joins your 
 
 ## One-tap button (optional)
 
-Only if you'd rather tap than type. Say **y** when the iPhone installer asks about the button (it turns on SSH, key login only). Then:
+Only if you'd rather tap than type. Say **y** when the iPhone installer asks about the button. It starts a small SSH server each time iSH opens, which only the phone itself can reach and which accepts only the shortcut's key. Then:
 
 1. Add [this shortcut](https://www.icloud.com/shortcuts/87494dcf29224221ab55c2241aab5642).
 2. Open it, tap the **Run Script Over SSH** step, and check that **User** is actually filled in as `root`. The grey text there is only a hint.

@@ -18,7 +18,7 @@ bad()       { echo "  [!!]  $1"; }
 
 turn_on() {
   awake || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
-  button && ! sshd_up && /usr/sbin/sshd -p 2222 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no
+  button && ! sshd_up && /usr/sbin/sshd -p 2222 -o ListenAddress=127.0.0.1 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no
   if running; then echo "Phone proxy already on"; return 0; fi
   (nohup "$BIN" -q -p $PORT </dev/null >/dev/null 2>&1 &)
   sleep 1

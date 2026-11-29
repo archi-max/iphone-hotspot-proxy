@@ -1,4 +1,4 @@
 # phoneproxy: each time iSH opens, keep it awake in the background.
 pgrep -f "cat /dev/location" >/dev/null || (nohup cat /dev/location </dev/null >/dev/null 2>&1 &)
-# Only if the one-tap button was set up: start SSH (port 2222, key login only).
-[ -f /etc/phoneproxy-button ] && { pgrep -f "sshd -p 2222" >/dev/null || /usr/sbin/sshd -p 2222 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no; }
+# Only if the one-tap button was set up: start SSH for it (key login only, reachable only from this phone).
+[ -f /etc/phoneproxy-button ] && { pgrep -f "sshd -p 2222" >/dev/null || /usr/sbin/sshd -p 2222 -o ListenAddress=127.0.0.1 -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o StrictModes=no; }

@@ -17,7 +17,7 @@ case "${1:-status}" in
     case "$now" in
       iPhone) echo "On: going through your iPhone. All good." ;;
       DIRECT) echo "Fallback: phone proxy is off, using plain hotspot."
-              echo "Fix: phoneproxy phone   (or open iSH and type: phoneproxy)" ;;
+              echo "Fix: on the phone, tap your button or open iSH and type: phoneproxy" ;;
       *)      if pgrep -x mihomo >/dev/null; then
                 echo "Running, but its status can't be read (your internet is probably fine)."
               else
@@ -25,9 +25,6 @@ case "${1:-status}" in
               fi
               echo "Fix: sudo launchctl kickstart -k system/local.phoneproxy" ;;
     esac ;;
-  phone)
-    ssh -o BatchMode=yes -o ConnectTimeout=6 -p 2222 root@172.20.10.1 /usr/local/bin/phoneproxy-start \
-      || echo "Couldn't reach the phone. Open iSH and type: phoneproxy" ;;
   speed)
     curl -s -m 60 -o /dev/null -w "%{speed_download}" 'https://speed.cloudflare.com/__down?bytes=10000000' \
       | awk '{printf "Download speed: %.0f Mbit/s\n", $1*8/1000000}' ;;
@@ -37,7 +34,6 @@ case "${1:-status}" in
   *)
     cat <<HELP
 phoneproxy          show status
-phoneproxy phone    turn on the proxy on your iPhone (needs SSH set up)
 phoneproxy speed    quick speed test
 phoneproxy off      stop using the phone (normal internet). 'phoneproxy on' to undo
 phoneproxy log      recent log lines
