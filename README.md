@@ -41,13 +41,12 @@ That's it. From now on, your Mac turns this on by itself whenever it joins your 
 
 ## One-tap button (optional)
 
-Only if you'd rather tap than type. This turns on SSH on the phone (key login only, no passwords) so the shortcut can start the proxy. Skip it and nothing extra runs.
+Only if you'd rather tap than type. Say **y** when the iPhone installer asks about the button (it turns on SSH, key login only). Then:
 
-1. In iSH, run `sh iphone-hotspot-proxy/iphone/button-setup.sh`.
-2. Add [this shortcut](https://www.icloud.com/shortcuts/87494dcf29224221ab55c2241aab5642).
-3. Open it, tap the **Run Script Over SSH** step, and check that **User** is actually filled in as `root`. The grey text there is only a hint.
-4. Tap **SSH Key → Share Public Key → Copy**. Then in iSH, type `echo '` and paste the key, followed by `' >> ~/.ssh/authorized_keys`.
-5. Add the shortcut to your Home Screen.
+1. Add [this shortcut](https://www.icloud.com/shortcuts/87494dcf29224221ab55c2241aab5642).
+2. Open it, tap the **Run Script Over SSH** step, and check that **User** is actually filled in as `root`. The grey text there is only a hint.
+3. Tap **SSH Key → Share Public Key → Copy**. Then in iSH, type `echo '` and paste the key, followed by `' >> ~/.ssh/authorized_keys`.
+4. Add the shortcut to your Home Screen.
 
 ## Good to know
 
@@ -55,7 +54,7 @@ Only if you'd rather tap than type. This turns on SSH on the phone (key login on
 - **Speed:** iSH runs slower than a normal app. Expect around 50–80 Mbit/s.
 - **Privacy:** anyone you let onto your hotspot could also use the proxy. Only share your hotspot with people you trust.
 - **Your carrier's rules:** check your plan's terms before relying on this.
-- **To remove the button:** in iSH, run `sh iphone-hotspot-proxy/iphone/button-setup.sh remove`.
+- **To add or remove the button later:** run the iPhone installer again.
 - **To uninstall on the Mac:** run `bash iphone-hotspot-proxy/mac/uninstall.sh`.
 
 ## Credits
